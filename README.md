@@ -4,7 +4,7 @@ LuCI fan control application for **Banana Pi BPI-R4** (MediaTek MT7988A / Filogi
 
 ## Features
 
-- **Real-time dashboard** — animated PC-style fan icon with PWM ring, per-core CPU frequency & usage, load averages, temperature for CPU/SoC and all three Wi-Fi chips, memory usage bar
+- **Real-time dashboard** — animated PC-style fan icon with PWM ring, per-core CPU frequency & usage, load averages, temperature for CPU/SoC, all three Wi-Fi chips and SFP+ modules, memory usage bar
 - **Auto mode** — leverages the kernel `step_wise` thermal governor; configurable trip-point temperatures (low / medium / full speed)
 - **Manual mode** — fixed PWM duty cycle with dead-zone warnings (start threshold 66/255, stop threshold 43/255) and quick preset buttons
 - **Safe governor switching** — pre-sets the correct PWM based on current temperature before handing off to `step_wise`, preventing the fan from staying stopped after returning from manual mode
@@ -79,6 +79,7 @@ LuCI page find the devices by what they are:
 | Fan PWM | hwmon whose `name` is `pwmfan` |
 | CPU temperature | hwmon `cpu_thermal` (zone type `cpu-thermal`, else `thermal_zone0`) |
 | Wi-Fi temperatures | hwmon named `phyN` / `mt7996_phyN`, ordered by `N` (three or fewer are shown) |
+| SFP+ temperatures | hwmon names matching `sfpN`, ordered by port number |
 | Fan cooling device | `cooling_device*` of type `pwm-fan` |
 | Low / medium / high thresholds | the three trip points of type `active`, coolest first |
 

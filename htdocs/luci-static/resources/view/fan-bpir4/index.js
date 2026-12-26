@@ -14,6 +14,8 @@ var PWM_FAN      = null;   /* hwmon named pwmfan */
 var HWMON_CPU    = null;   /* temp1_input of the cpu_thermal hwmon */
 var HWMON_WIFI   = [];     /* temp1_input of each Wi-Fi radio (phy0, phy1, ...) */
 var WIFI_NAMES   = [];
+var HWMON_SFP    = [];     /* temp1_input of each SFP+ module (sfp1, sfp2, ...) */
+var SFP_NAMES    = [];
 var COOLING_DEV  = null;   /* cooling device of type pwm-fan */
 /* UCI: section is anonymous @fan-bpir4[0], access via sections() */
 var UCI_PKG = 'fan-bpir4';
@@ -91,6 +93,12 @@ function detectHardware() {
 		var cdev = one(cdevs, function (c) { return c.val === 'pwm-fan'; });
 		var wifi = hw.filter(function (h) { return /^(mt\d+_)?phy\d+$/.test(h.val) || /^mt76/.test(h.val); })
 			.sort(function (a, b) { return numKey(a.val) - numKey(b.val); });
+		var sfp = hw.filter(function (h) { return /^sfp\d+(?:[-_].*)?$/.test(h.val); })
+			.sort(function (a, b) {
+				var na = parseInt(String(a.val).match(/^sfp(\d+)/i)[1], 10);
+				var nb = parseInt(String(b.val).match(/^sfp(\d+)/i)[1], 10);
+				return na - nb;
+			});
 
 		PWM_FAN      = pwm  ? pwm.dir : null;
 		HWMON_CPU    = cpu  ? cpu.dir + '/temp1_input' : null;
@@ -98,6 +106,8 @@ function detectHardware() {
 		COOLING_DEV  = cdev ? cdev.dir : null;
 		HWMON_WIFI   = wifi.slice(0, 3).map(function (h) { return h.dir + '/temp1_input'; });
 		WIFI_NAMES   = wifi.slice(0, 3).map(function (h) { return h.val; });
+		HWMON_SFP    = sfp.map(function (h) { return h.dir + '/temp1_input'; });
+		SFP_NAMES    = sfp.map(function (h) { return h.val.replace(/[-_]isa[-_]\d+$/i, ''); });
 		return detectTrips();
 	});
 }
@@ -312,7 +322,7 @@ return view.extend({
 			L.resolveDefault(fs.read('/sys/devices/system/cpu/cpu2/cpufreq/scaling_cur_freq'), '0'),
 			L.resolveDefault(fs.read('/sys/devices/system/cpu/cpu3/cpufreq/scaling_cur_freq'), '0'),
 			L.resolveDefault(fs.read('/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq'), '1800000')
-		]); });
+		].concat(HWMON_SFP.map(function (p) { return rd(p, '0'); }))); });
 	},
 
 	render: function (data) {
@@ -564,7 +574,10 @@ return view.extend({
 		].concat(HWMON_WIFI.map(function (p, i) {
 			var label = WIFI_NAMES.length === 3 ? ['WiFi 2.4 GHz', 'WiFi 5 GHz', 'WiFi 6 GHz'][i] : 'WiFi (' + WIFI_NAMES[i] + ')';
 			return makeTempRow('fan-temp-wifi' + i, label, Math.round(parseInt(data[2 + i]) / 1000) || 0);
-		})));
+		}).concat(HWMON_SFP.map(function (p, i) {
+			var name = SFP_NAMES[i] || ('SFP' + (i + 1));
+			return makeTempRow('fan-temp-sfp' + i, 'SFP+ (' + name + ')', Math.round(parseInt(data[19 + i]) / 1000) || 0);
+		}))));
 
 		var dashboard = E('div', { class: 'fan-dashboard-wrap' }, [
 			E('div', { class: 'fan-dashboard' }, [ fanCard, cpuCard, tempCard ])
@@ -933,12 +946,15 @@ return view.extend({
 				L.resolveDefault(fs.read('/sys/devices/system/cpu/cpu1/cpufreq/scaling_cur_freq'), '0'),
 				L.resolveDefault(fs.read('/sys/devices/system/cpu/cpu2/cpufreq/scaling_cur_freq'), '0'),
 				L.resolveDefault(fs.read('/sys/devices/system/cpu/cpu3/cpufreq/scaling_cur_freq'), '0')
-			]).then(function (d) {
+			].concat(HWMON_SFP.map(function (p) { return rd(p, '0'); }))).then(function (d) {
 				/* Temperatures */
 				var tCpu = Math.round(parseInt(d[0]) / 1000);
 				var tempData = [ { id: 'fan-temp-cpu', val: tCpu } ];
 				HWMON_WIFI.forEach(function (p, i) {
 					tempData.push({ id: 'fan-temp-wifi' + i, val: Math.round(parseInt(d[1 + i]) / 1000) || 0 });
+				});
+				HWMON_SFP.forEach(function (p, i) {
+					tempData.push({ id: 'fan-temp-sfp' + i, val: Math.round(parseInt(d[14 + i]) / 1000) || 0 });
 				});
 				tempData.forEach(function(td) {
 					var el  = document.getElementById(td.id);
