@@ -104,6 +104,7 @@ that one helper:
 
 - Hardware discovery by name/type instead of hard-coded `hwmon0..4`, `thermal_zone0`, `trip_point_2..4`.
 - Validation of all values (helper, init script) and checked sysfs writes with logging.
+- Read-only rpcd ACL access to resolved hwmon and thermal sysfs targets.
 - One apply implementation (`/usr/lib/fan-bpir4/common.sh`) shared by init and the page.
 - Zone is set to `user_space` before the trip points change, then primed and returned to `step_wise`.
 - Missing pwmfan or Wi-Fi radios are handled (notice / row hidden) instead of showing zeros.
